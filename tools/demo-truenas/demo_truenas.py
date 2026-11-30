@@ -70,6 +70,27 @@ add("/mnt/tank/daten/Unterweisungen - Informationen Arbeitssicherheit und Gesund
 add("/mnt/tank/buchhaltung/2026"); add("/mnt/tank/buchhaltung/2026/Belege"); add("/mnt/tank/buchhaltung/Archiv")
 add("/mnt/tank/vertrieb/Angebote")
 
+# Optional: großer Datenbestand und Netzwerkverzögerung zum Messen der Geschwindigkeit
+#   DEMO_BIG=1          ~1.800 Ordner und 36.000 Dateien zusätzlich unter /mnt/tank/daten/Archiv
+#   DEMO_LATENCY_MS=5   Verzögerung pro Anfrage
+import os, time
+if os.environ.get("DEMO_BIG") == "1":
+    add("/mnt/tank/daten/Archiv")
+    for a in range(6):
+        add(f"/mnt/tank/daten/Archiv/Abteilung {a}")
+        for b in range(60):
+            p = f"/mnt/tank/daten/Archiv/Abteilung {a}/Projekt {b}"
+            if b % 20 == 0:
+                add(p, acl=inherited_for(FS[f"/mnt/tank/daten/Archiv/Abteilung {a}"]["acl"], True) + [ace("GROUP", 2000002, MODIFY)])
+            else:
+                add(p)
+            for c in range(4):
+                add(f"{p}/Teil {c}")
+                for f in range(5):
+                    add(f"{p}/Teil {c}/Dokument {f}.docx", False, size=20000)
+LATENCY = int(os.environ.get("DEMO_LATENCY_MS", "0")) / 1000
+TRACE = []
+
 SHARES = [
     {"id": 1, "name": "Daten", "path": "/mnt/tank/daten", "comment": "Allgemeine Ablage", "enabled": True, "abe": False, "ro": False},
     {"id": 2, "name": "Buchhaltung", "path": "/mnt/tank/buchhaltung", "comment": "", "enabled": True, "abe": True, "ro": False},
@@ -94,8 +115,13 @@ def getacl(path, simplified=True, resolve_ids=False):
     return {"path": path, "uid": n["uid"], "gid": n["gid"], "user": NAMES.get(n["uid"], "root"), "group": NAMES.get(n["gid"], "wheel"),
             "acltype": "NFS4", "trivial": False, "aclflags": {"autoinherit": True, "protected": n["protected"], "defaulted": False}, "acl": acl}
 
+CHILDREN = {}
 def children(path):
-    return sorted(p for p in FS if p != path and p.rsplit("/", 1)[0] == path)
+    if not CHILDREN:
+        for q in FS:
+            CHILDREN.setdefault(q.rsplit("/", 1)[0], []).append(q)
+        for v in CHILDREN.values(): v.sort()
+    return [c for c in CHILDREN.get(path, []) if c in FS]
 
 def setacl(data):
     path = data["path"]
@@ -159,8 +185,10 @@ def handle(method, params):
         return {"gr_name": n, "gr_gid": GROUPS[n]}
     if method == "filesystem.listdir":
         path = params[0]
+        only_dirs = any(f[0] == "type" and f[2] == "DIRECTORY" for f in (params[1] if len(params) > 1 else []))
         return [{"name": c.rsplit("/", 1)[1], "path": c, "type": "DIRECTORY" if FS[c]["dir"] else "FILE", "size": FS[c]["size"],
-                 "is_mountpoint": FS[c]["mount"], "is_ctldir": False, "uid": FS[c]["uid"], "gid": FS[c]["gid"]} for c in children(path)]
+                 "is_mountpoint": FS[c]["mount"], "is_ctldir": False, "uid": FS[c]["uid"], "gid": FS[c]["gid"]}
+                for c in children(path) if not only_dirs or FS[c]["dir"]]
     if method == "filesystem.getacl": return getacl(*params)
     if method == "filesystem.setacl": setacl(params[0]); return job()
     if method == "filesystem.chown":
@@ -187,6 +215,12 @@ def handle(method, params):
 async def serve(ws):
     async for msg in ws:
         req = json.loads(msg)
+        asyncio.create_task(answer(ws, req))
+
+async def answer(ws, req):
+        if LATENCY:
+            await asyncio.sleep(LATENCY)
+        TRACE.append((time.time(), req["method"]))
         try:
             res = handle(req["method"], req.get("params", []))
             out = {"jsonrpc": "2.0", "id": req["id"], "result": res}
@@ -196,7 +230,22 @@ async def serve(ws):
             print("ERROR", req["method"], e, flush=True)
         await ws.send(json.dumps(out))
 
+async def report():
+    # Bei DEMO_TRACE=1: nach jeder Ruhephase ausgeben, wie viele Anfragen in welcher Zeit kamen.
+    last = 0
+    while True:
+        await asyncio.sleep(1.5)
+        if len(TRACE) > last and time.time() - TRACE[-1][0] > 1.2:
+            burst = TRACE[last:]
+            span = burst[-1][0] - burst[0][0]
+            counts = {}
+            for _, m in burst: counts[m] = counts.get(m, 0) + 1
+            print(f"BURST {len(burst)} Anfragen in {span:.2f}s: {counts}", flush=True)
+            last = len(TRACE)
+
 async def main():
+    if os.environ.get("DEMO_TRACE") == "1":
+        asyncio.create_task(report())
     async with websockets.serve(serve, "127.0.0.1", 8765):
         print("Demo-TrueNAS läuft: http://127.0.0.1:8765  (Benutzer FIRMA\\admin, Passwort geheim)", flush=True)
         await asyncio.Future()

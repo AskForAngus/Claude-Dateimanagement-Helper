@@ -37,6 +37,14 @@ public sealed class SmbConnector
     private static extern int WNetCancelConnection2(string name, int flags, bool force);
 
     private readonly HashSet<string> _connected = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (DateTime Time, string Message)> _failed = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(2);
+
+    /// <summary>Gemerkte Fehlschläge vergessen (z. B. bei „Aktualisieren“), damit sofort neu verbunden wird.</summary>
+    public void ForgetFailures()
+    {
+        lock (_failed) _failed.Clear();
+    }
     private readonly string _username;
     private readonly string _password;
 
@@ -51,7 +59,24 @@ public sealed class SmbConnector
     {
         lock (_connected)
             if (_connected.Contains(shareRootUnc)) return;
+        // Ein Verbindungsversuch zu einer nicht erreichbaren Freigabe kann viele Sekunden dauern –
+        // daher den Fehler eine Weile merken statt bei jedem Ordnerwechsel erneut zu warten.
+        lock (_failed)
+            if (_failed.TryGetValue(shareRootUnc, out var f) && DateTime.UtcNow - f.Time < RetryAfter)
+                throw new IOException(f.Message);
+        try
+        {
+            await ConnectAsync(shareRootUnc);
+        }
+        catch (IOException ex)
+        {
+            lock (_failed) _failed[shareRootUnc] = (DateTime.UtcNow, ex.Message);
+            throw;
+        }
+    }
 
+    private async Task ConnectAsync(string shareRootUnc)
+    {
         var code = await Task.Run(() =>
         {
             var res = new NetResource { Type = ResourceTypeDisk, RemoteName = shareRootUnc };

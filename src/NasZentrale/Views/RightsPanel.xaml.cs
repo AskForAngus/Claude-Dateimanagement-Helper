@@ -201,7 +201,7 @@ public partial class RightsPanel : UserControl
         {
             foreach (var folder in NasPath.Chain(dataset.Mountpoint, NasPath.Parent(_path)).Reverse())
             {
-                var acl = await S.Nas.GetAclAsync(folder);
+                var acl = await S.Nas.GetAclCachedAsync(folder);
                 var match = acl.Aces.Any(a => !a.IsInherited && a.SamePrincipal(item.Ace) && a.Type == item.Ace.Type && a.Perms == item.Ace.Perms);
                 if (match || acl.Protected || folder == dataset.Mountpoint)
                 {
@@ -344,7 +344,7 @@ public partial class RightsPanel : UserControl
             var details = plan.Changes.Select(c => c.Text).ToList();
             if (plan.ProtectionChanged) details.Insert(0, after.Protected ? "Vererbung deaktiviert" : "Vererbung aktiviert");
             if (plan.NeedsPropagation && plan.Scan != null)
-                details.Add($"Weitergegeben an {plan.Scan.Directories} Ordner und {plan.Scan.Files} Dateien; " +
+                details.Add($"Weitergegeben an {plan.Scan.Directories} Unterordner und alle Dateien; " +
                             $"{plan.Scan.CustomFolders.Count} Ordner mit eigenen Rechten beibehalten.");
             await S.LogAsync(new ProtocolEntry
             {

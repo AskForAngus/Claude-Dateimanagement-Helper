@@ -46,11 +46,11 @@ public sealed partial class FolderNode : ObservableObject
         _loaded = true;
         try
         {
-            var entries = await Session.Current.Nas.ListDirAsync(Path);
+            var entries = await Session.Current.Nas.ListDirAsync(Path, directoriesOnly: true);
             var dirs = entries.Where(e => e.IsDirectory && !e.IsSymlink).ToList();
+            var nodes = dirs.Select(d => new FolderNode(d.Name, d.Path, d.IsMountpoint) { IsNotShared = Session.Current.Mapper.ShareFor(d.Path) == null }).ToList();
             Children.Clear();
-            foreach (var d in dirs)
-                Children.Add(new FolderNode(d.Name, d.Path, d.IsMountpoint) { IsNotShared = Session.Current.Mapper.ShareFor(d.Path) == null });
+            foreach (var n in nodes) Children.Add(n);
             _ = MarkOwnRightsAsync(Children.ToList(), this);
         }
         catch (Exception)
@@ -61,27 +61,13 @@ public sealed partial class FolderNode : ObservableObject
     }
 
     /// <summary>Prüft im Hintergrund, welche Unterordner eigene Rechte haben.</summary>
-    private static async Task MarkOwnRightsAsync(IReadOnlyList<FolderNode> nodes, FolderNode parent)
+    private static Task MarkOwnRightsAsync(IReadOnlyList<FolderNode> nodes, FolderNode parent)
     {
-        try
-        {
-            var nas = Session.Current.Nas;
-            var parentAcl = await nas.GetAclAsync(parent.Path);
-            var expected = AclRules.InheritedFor(parentAcl.Aces, true);
-            using var gate = new SemaphoreSlim(6);
-            await Task.WhenAll(nodes.Where(n => !n.IsDataset).Select(async n =>
-            {
-                await gate.WaitAsync();
-                try
-                {
-                    var acl = await nas.GetAclAsync(n.Path);
-                    n.HasOwnRights = acl.IsNfs4 && (acl.Protected || AclRules.OwnAces(acl, expected).Count > 0);
-                }
-                catch (Exception) { /* nur Markierung */ }
-                finally { gate.Release(); }
-            }));
-        }
-        catch (Exception) { /* nur Markierung */ }
+        var dispatcher = System.Windows.Application.Current.Dispatcher;
+        var folders = nodes.Where(n => !n.IsDataset)
+            .Select(n => (n.Path, (Action<bool>)(own => dispatcher.BeginInvoke(new Action(() => n.HasOwnRights = own)))))
+            .ToList();
+        return OwnRights.MarkAsync(parent.Path, folders, () => true);
     }
 
     public static FolderNode ForDataset(DatasetInfo ds) =>

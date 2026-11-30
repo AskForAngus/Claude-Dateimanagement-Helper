@@ -43,7 +43,8 @@ public interface IAclBackend
 {
     Task<NfsAcl> GetAclAsync(string path, CancellationToken ct = default);
     Task SetAclAsync(NfsAcl acl, bool recursive, CancellationToken ct = default);
-    Task<IReadOnlyList<FsEntry>> ListDirAsync(string path, CancellationToken ct = default);
+    /// <param name="directoriesOnly">Nur Unterordner liefern – spart bei großen Ordnern die Übertragung aller Dateien.</param>
+    Task<IReadOnlyList<FsEntry>> ListDirAsync(string path, CancellationToken ct = default, bool directoriesOnly = false);
 }
 
 public sealed class TrueNasService : IAclBackend
@@ -142,9 +143,10 @@ public sealed class TrueNasService : IAclBackend
         return !parts.Any(p => p.StartsWith('.') || p.StartsWith("ix-", StringComparison.Ordinal) || p == "ix-applications");
     }
 
-    public async Task<IReadOnlyList<FsEntry>> ListDirAsync(string path, CancellationToken ct = default)
+    public async Task<IReadOnlyList<FsEntry>> ListDirAsync(string path, CancellationToken ct = default, bool directoriesOnly = false)
     {
-        var r = await CallCt(ct, "filesystem.listdir", path, new JsonArray(), new JsonObject { ["order_by"] = new JsonArray("name") });
+        var filters = directoriesOnly ? new JsonArray(new JsonArray("type", "=", "DIRECTORY")) : new JsonArray();
+        var r = await CallCt(ct, "filesystem.listdir", path, filters, new JsonObject { ["order_by"] = new JsonArray("name") });
         return r.Objects()
             .Select(e => new FsEntry(
                 e.Str("name") ?? "",
@@ -165,16 +167,39 @@ public sealed class TrueNasService : IAclBackend
         var r = await CallCt(ct, "filesystem.getacl", path, false, true);
         var acl = AclJson.Parse(r!);
         if (string.IsNullOrEmpty(acl.Path)) acl.Path = path;
+        _aclCache[path] = (DateTime.UtcNow, Task.FromResult(acl.Clone()));
         return acl;
     }
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime Time, Task<NfsAcl> Acl)> _aclCache = new(StringComparer.Ordinal);
+    private static readonly TimeSpan AclCacheTime = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Rechte aus einem kurzen Zwischenspeicher (30 s) – für Anzeigen wie die Schild-Markierung, die beim
+    /// Hin- und Herwechseln sonst immer wieder dieselben Abfragen stellen. Für Änderungen immer <see cref="GetAclAsync"/> nutzen.
+    /// </summary>
+    public async Task<NfsAcl> GetAclCachedAsync(string path, CancellationToken ct = default)
+    {
+        if (_aclCache.TryGetValue(path, out var hit) && DateTime.UtcNow - hit.Time < AclCacheTime)
+        {
+            try { return (await hit.Acl).Clone(); }
+            catch (Exception) { _aclCache.TryRemove(path, out _); }
+        }
+        return await GetAclAsync(path, ct);
+    }
+
+    /// <summary>Nach Änderungen den Zwischenspeicher leeren.</summary>
+    public void InvalidateAclCache() => _aclCache.Clear();
+
     public async Task SetAclAsync(NfsAcl acl, bool recursive, CancellationToken ct = default)
     {
+        InvalidateAclCache();
         await _api.CallJobAsync("filesystem.setacl", new object?[] { AclJson.ToSetAclPayload(acl, recursive) }, null, ct);
     }
 
     public async Task ChownAsync(string path, long? uid, long? gid, bool recursive)
     {
+        InvalidateAclCache();
         var payload = new JsonObject
         {
             ["path"] = path,
@@ -204,8 +229,14 @@ public sealed class TrueNasService : IAclBackend
             catch (TrueNasException) { return null; }
         }
 
-        var adUsers = await TryQuery("user.query", new JsonArray(new JsonArray("local", "=", false)), dsOptions);
-        var localUsers = await TryQuery("user.query", new JsonArray(new JsonArray("local", "=", true), new JsonArray("builtin", "=", false)), null);
+        // Alle vier Abfragen gleichzeitig
+        var adUsersTask = TryQuery("user.query", new JsonArray(new JsonArray("local", "=", false)), dsOptions);
+        var localUsersTask = TryQuery("user.query", new JsonArray(new JsonArray("local", "=", true), new JsonArray("builtin", "=", false)), null);
+        var adGroupsTask = TryQuery("group.query", new JsonArray(new JsonArray("local", "=", false)), (JsonObject)dsOptions.DeepClone());
+        var localGroupsTask = TryQuery("group.query", new JsonArray(new JsonArray("local", "=", true)), null);
+        await Task.WhenAll(adUsersTask, localUsersTask, adGroupsTask, localGroupsTask);
+        var adUsers = adUsersTask.Result;
+        var localUsers = localUsersTask.Result;
         foreach (var u in adUsers.Objects().Concat(localUsers.Objects()))
         {
             var name = u.Str("username");
@@ -213,8 +244,8 @@ public sealed class TrueNasService : IAclBackend
             list.Add(new Principal(PrincipalKind.User, name, uid, u.Str("full_name"), u.Str("sid"), !u.Bool("local", true)));
         }
 
-        var adGroups = await TryQuery("group.query", new JsonArray(new JsonArray("local", "=", false)), dsOptions);
-        var localGroups = await TryQuery("group.query", new JsonArray(new JsonArray("local", "=", true)), null);
+        var adGroups = adGroupsTask.Result;
+        var localGroups = localGroupsTask.Result;
         foreach (var g in adGroups.Objects().Concat(localGroups.Objects()))
         {
             var name = g.Str("group") ?? g.Str("name");

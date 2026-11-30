@@ -97,6 +97,16 @@ Dann in NAS-Zentrale anmelden mit Adresse `http://127.0.0.1:8765`, Benutzer `FIR
   nur Symbole (Name als Tooltip) und weniger wichtige Spalten werden ausgeblendet. Dialoge passen immer auf den Bildschirm.
 * Lange Namen werden umgebrochen oder mit „…“ gekürzt – der vollständige Text erscheint als Tooltip.
 
+## Geschwindigkeit
+
+* Abfragen an das NAS laufen gleichzeitig (bis zu 16), statt nacheinander – z. B. beim Prüfen vor dem Speichern
+  und bei „Wer darf wo?“. Dabei werden nur Ordner gelesen, keine Dateilisten.
+* Ordner mit eigenen Rechten werden beim Weitergeben Ebene für Ebene parallel wiederhergestellt.
+* Rechte für Markierungen (Schild-Symbol) werden 30 Sekunden zwischengespeichert; „Aktualisieren“ (F5) fragt neu.
+* Ist eine Freigabe per SMB nicht erreichbar, wird nicht bei jedem Ordnerwechsel erneut gewartet (neuer Versuch nach
+  2 Minuten oder mit „Aktualisieren“).
+* Messen: `DEMO_BIG=1 DEMO_LATENCY_MS=5 DEMO_TRACE=1 python tools/demo-truenas/demo_truenas.py`
+
 ## Sicherheit
 
 * Passwörter werden **nie gespeichert**; nur Adresse, Benutzername (optional) und der bestätigte Zertifikats-Fingerabdruck

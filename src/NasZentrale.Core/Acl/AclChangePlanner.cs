@@ -14,6 +14,7 @@ public sealed record CustomFolder(string Path, NfsAcl OriginalAcl, List<NfsAce> 
 public sealed class AclScanResult
 {
     public int Directories { get; set; }
+    /// <summary>Anzahl Dateien, oder -1 wenn nicht gezählt (beim Prüfen werden aus Zeitgründen nur Ordner gelesen).</summary>
     public int Files { get; set; }
     public List<CustomFolder> CustomFolders { get; } = new();
     public List<string> ChildDatasets { get; } = new();
@@ -78,7 +79,8 @@ public sealed class AclChangePlanner
 
     public AclChangePlanner(IAclBackend backend) => _backend = backend;
 
-    public int Parallelism { get; set; } = 8;
+    /// <summary>Wie viele Anfragen gleichzeitig an das NAS gehen (schnell, ohne es zu überlasten).</summary>
+    public int Parallelism { get; set; } = 16;
 
     public static AclChangePlan CreatePlan(NfsAcl before, NfsAcl after, bool isDirectory)
     {
@@ -114,50 +116,84 @@ public sealed class AclChangePlanner
         return plan;
     }
 
-    /// <summary>Liest alle Unterordner ein und merkt sich die mit eigenen Rechten.</summary>
+    /// <summary>
+    /// Liest alle Unterordner ein und merkt sich die mit eigenen Rechten.
+    /// Alle Ordner werden gleichzeitig abgearbeitet (begrenzt durch <see cref="Parallelism"/>);
+    /// Dateien werden dabei nicht übertragen, nur Ordner.
+    /// </summary>
     public async Task<AclScanResult> ScanAsync(NfsAcl rootAcl, IProgress<string>? progress = null, CancellationToken ct = default)
     {
-        var result = new AclScanResult();
-        var counts = new int[2]; // [0] Ordner, [1] Dateien
+        var result = new AclScanResult { Files = -1 };
+        var directories = 0;
         var customs = new ConcurrentBag<CustomFolder>();
-        var level = new List<(string Path, NfsAcl Acl)> { (rootAcl.Path, rootAcl) };
-        var options = new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = ct };
+        var childDatasets = new ConcurrentBag<string>();
+        using var gate = new SemaphoreSlim(Parallelism);
 
-        while (level.Count > 0)
+        async Task<T> Limited<T>(Func<Task<T>> call)
         {
-            var next = new ConcurrentBag<(string Path, NfsAcl Acl)>();
-            await Parallel.ForEachAsync(level, options, async (parent, token) =>
-            {
-                var entries = await _backend.ListDirAsync(parent.Path, token);
-                var expectedForDirs = AclRules.InheritedFor(parent.Acl.Aces, true);
-                foreach (var e in entries)
-                {
-                    if (!e.IsDirectory || e.IsSymlink)
-                    {
-                        Interlocked.Increment(ref counts[1]);
-                        continue;
-                    }
-                    if (e.IsMountpoint)
-                    {
-                        lock (result.ChildDatasets) result.ChildDatasets.Add(e.Path);
-                        continue;
-                    }
-                    var acl = await _backend.GetAclAsync(e.Path, token);
-                    var dirs = Interlocked.Increment(ref counts[0]);
-                    if (dirs % 50 == 0) progress?.Report($"{dirs} Ordner geprüft …");
-                    var own = AclRules.OwnAces(acl, expectedForDirs);
-                    if (acl.Protected || own.Count > 0)
-                        customs.Add(new CustomFolder(e.Path, acl, own));
-                    next.Add((e.Path, acl));
-                }
-            });
-            level = next.ToList();
+            await gate.WaitAsync(ct);
+            try { return await call(); }
+            finally { gate.Release(); }
         }
 
-        result.Directories = counts[0];
-        result.Files = counts[1];
+        async Task VisitAsync(string path, NfsAcl acl)
+        {
+            var entries = await Limited(() => _backend.ListDirAsync(path, ct, directoriesOnly: true));
+            var expectedForDirs = AclRules.InheritedFor(acl.Aces, true);
+            var children = new List<Task>();
+            foreach (var e in entries)
+            {
+                if (!e.IsDirectory || e.IsSymlink) continue;
+                if (e.IsMountpoint)
+                {
+                    childDatasets.Add(e.Path);
+                    continue;
+                }
+                children.Add(Task.Run(async () =>
+                {
+                    var childAcl = await Limited(() => _backend.GetAclAsync(e.Path, ct));
+                    var n = Interlocked.Increment(ref directories);
+                    if (n % 100 == 0) progress?.Report($"{n:N0} Ordner geprüft …");
+                    var own = AclRules.OwnAces(childAcl, expectedForDirs);
+                    if (childAcl.Protected || own.Count > 0)
+                        customs.Add(new CustomFolder(e.Path, childAcl, own));
+                    await VisitAsync(e.Path, childAcl);
+                }, ct));
+            }
+            await Task.WhenAll(children);
+        }
+
+        await VisitAsync(rootAcl.Path, rootAcl);
+
+        result.Directories = directories;
+        result.ChildDatasets.AddRange(childDatasets.OrderBy(p => p, StringComparer.Ordinal));
         result.CustomFolders.AddRange(customs.OrderBy(c => NasPath.Depth(c.Path)).ThenBy(c => c.Path, StringComparer.Ordinal));
         return result;
+    }
+
+    /// <summary>
+    /// Führt Aktionen Ebene für Ebene aus: innerhalb einer Ebene gleichzeitig, tiefere Ebenen erst danach
+    /// (ein Ordner wird rekursiv gesetzt, bevor seine Unterordner mit eigenen Rechten wiederhergestellt werden).
+    /// </summary>
+    private async Task ByDepthAsync<T>(IEnumerable<T> items, Func<T, string> path, Func<T, Task> action, IProgress<string>? progress, string text, CancellationToken ct)
+    {
+        var list = items.ToList();
+        var done = 0;
+        using var gate = new SemaphoreSlim(Math.Max(1, Parallelism / 2));
+        foreach (var level in list.GroupBy(x => NasPath.Depth(path(x))).OrderBy(g => g.Key))
+        {
+            await Task.WhenAll(level.Select(async item =>
+            {
+                await gate.WaitAsync(ct);
+                try
+                {
+                    ct.ThrowIfCancellationRequested();
+                    await action(item);
+                    progress?.Report($"{text} ({Interlocked.Increment(ref done)}/{list.Count}) …");
+                }
+                finally { gate.Release(); }
+            }));
+        }
     }
 
     /// <summary>Wendet den Plan an. Liefert die Daten zum Rückgängigmachen.</summary>
@@ -205,17 +241,17 @@ public sealed class AclChangePlanner
             return computed;
         }
 
-        var i = 0;
+        // Neue ACLs ebenenweise vorberechnen (braucht die Ergebnisse der höheren Ebenen), dann gleichzeitig setzen.
+        var prepared = new List<NfsAcl>();
         foreach (var c in customs.OrderBy(c => NasPath.Depth(c.Path)))
         {
-            ct.ThrowIfCancellationRequested();
-            progress?.Report($"Eigene Rechte wiederherstellen ({++i}/{customs.Count}): {NasPath.Name(c.Path)}");
             var acl = c.OriginalAcl.Clone();
             if (!c.Protected)
                 acl.Aces = c.OwnAces.Select(a => a.Clone()).Concat(AclRules.InheritedFor(AcesAfter(NasPath.Parent(c.Path)), true)).ToList();
             newAces[NasPath.Normalize(c.Path)] = acl.Aces;
-            await _backend.SetAclAsync(acl, true, ct);
+            prepared.Add(acl);
         }
+        await ByDepthAsync(prepared, a => a.Path, a => _backend.SetAclAsync(a, true, ct), progress, "Eigene Rechte wiederherstellen", ct);
     }
 
     /// <summary>Macht eine frühere Änderung rückgängig (Daten aus <see cref="ApplyAsync"/>).</summary>
@@ -227,13 +263,7 @@ public sealed class AclChangePlanner
         await _backend.SetAclAsync(root, recursive, ct);
         if (!recursive) return;
 
-        var customs = undo["customs"].Objects().Select(o => AclJson.Parse(o)).OrderBy(a => NasPath.Depth(a.Path)).ToList();
-        var i = 0;
-        foreach (var acl in customs)
-        {
-            ct.ThrowIfCancellationRequested();
-            progress?.Report($"Unterordner wiederherstellen ({++i}/{customs.Count}) …");
-            await _backend.SetAclAsync(acl, true, ct);
-        }
+        var customs = undo["customs"].Objects().Select(o => AclJson.Parse(o)).ToList();
+        await ByDepthAsync(customs, a => a.Path, a => _backend.SetAclAsync(a, true, ct), progress, "Unterordner wiederherstellen", ct);
     }
 }

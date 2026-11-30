@@ -65,12 +65,19 @@
                         <DataGridTemplateColumn Header="Ordner" Width="2*" SortMemberPath="SortKey">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" Margin="4,0" ToolTip="{Binding Path}" Background="Transparent">
+                                    <Grid Margin="4,0" ToolTip="{Binding Path}" Background="Transparent">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
                                         <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="16" Margin="0,0,8,0"
                                                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                                        <TextBlock Text="{Binding Dataset}" Style="{StaticResource Hint}" FontSize="13" VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding Folder}" Margin="4,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
+                                        <!-- Ordnername immer vollständig, dahinter grau der Ort (wird bei Platzmangel gekürzt) -->
+                                        <TextBlock Grid.Column="1" Text="{Binding Folder}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Dataset}" Style="{StaticResource Hint}" FontSize="12" Margin="8,0,0,0"
+                                                   VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    </Grid>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>

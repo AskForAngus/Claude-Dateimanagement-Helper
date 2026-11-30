@@ -25,8 +25,8 @@ public sealed record Crumb(string Name, string Path, bool ShowSeparator);
 public partial class FilesView : UserControl, IPage
 {
     private readonly ObservableCollection<FolderNode> _roots = new();
-    private readonly ObservableCollection<FileItem> _items = new();
-    private readonly ICollectionView _view;
+    private ObservableCollection<FileItem> _items = new();
+    private ICollectionView _view = null!;
     private readonly Stack<string> _history = new();
     private string? _currentPath;
     private string? _currentUnc;
@@ -45,9 +45,7 @@ public partial class FilesView : UserControl, IPage
             (TreeViewItem.IsExpandedProperty, nameof(FolderNode.IsExpanded)),
             (TreeViewItem.IsSelectedProperty, nameof(FolderNode.IsSelected)));
 
-        _view = CollectionViewSource.GetDefaultView(_items);
-        _view.Filter = o => o is FileItem f && (FilterBox.Text.Length == 0 || f.Name.Contains(FilterBox.Text, StringComparison.CurrentCultureIgnoreCase));
-        FileGrid.ItemsSource = _view;
+        SetItems(new List<FileItem>());
 
         Rights.NavigateRequested += path => OpenFolder(path);
         Rights.Saved += OnRightsSaved;
@@ -186,14 +184,17 @@ public partial class FilesView : UserControl, IPage
         var path = _currentPath;
         ListLoading.Visibility = Visibility.Visible;
         EmptyFolder.Visibility = Visibility.Collapsed;
-        _items.Clear();
+        SetItems(new List<FileItem>());
 
         try
         {
             var entries = await S.Nas.ListDirAsync(path);
             if (version != _listVersion) return;
-            foreach (var e in entries.OrderByDescending(e => e.IsDirectory).ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase))
-                _items.Add(new FileItem(e));
+            // Liste in einem Schritt füllen – Eintrag für Eintrag wäre bei tausenden Dateien sehr langsam.
+            SetItems(entries.OrderByDescending(e => e.IsDirectory)
+                .ThenBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(e => new FileItem(e))
+                .ToList());
 
             EmptyFolder.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             if (selectName != null && _items.FirstOrDefault(i => i.Name == selectName) is { } sel)
@@ -211,8 +212,9 @@ public partial class FilesView : UserControl, IPage
             if (version == _listVersion) ListLoading.Visibility = Visibility.Collapsed;
         }
 
-        await PrepareSmbAsync(path, version);
+        // Markierungen sofort starten – nicht erst nach dem (evtl. langsamen) SMB-Verbindungsaufbau.
         _ = MarkOwnRightsAsync(path, version);
+        await PrepareSmbAsync(path, version);
     }
 
     /// <summary>SMB-Verbindung für Dateiaktionen und Änderungsdatum.</summary>
@@ -254,20 +256,12 @@ public partial class FilesView : UserControl, IPage
     }
 
     /// <summary>Markiert Unterordner mit eigenen Rechten (Schild-Symbol).</summary>
-    private async Task MarkOwnRightsAsync(string path, int version)
+    private Task MarkOwnRightsAsync(string path, int version)
     {
-        try
-        {
-            var parent = await S.Nas.GetAclAsync(path);
-            var expected = AclRules.InheritedFor(parent.Aces, true);
-            foreach (var item in _items.Where(i => i.IsDirectory && !i.IsDataset).ToList())
-            {
-                if (version != _listVersion) return;
-                var acl = await S.Nas.GetAclAsync(item.Path);
-                item.HasOwnRights = acl.IsNfs4 && (acl.Protected || AclRules.OwnAces(acl, expected).Count > 0);
-            }
-        }
-        catch (Exception) { /* nur Markierung */ }
+        var folders = _items.Where(i => i.IsDirectory && !i.IsDataset)
+            .Select(i => (i.Path, (Action<bool>)(own => Dispatcher.BeginInvoke(new Action(() => i.HasOwnRights = own)))))
+            .ToList();
+        return OwnRights.MarkAsync(path, folders, () => version == _listVersion);
     }
 
     private void ShowStart()
@@ -295,8 +289,21 @@ public partial class FilesView : UserControl, IPage
 
     private async Task RefreshAsync(string? selectName = null)
     {
+        // „Aktualisieren“ heißt: wirklich neu fragen – auch eine zuvor nicht erreichbare Freigabe.
+        S.Smb.ForgetFailures();
+        S.Nas.InvalidateAclCache();
         await LoadListAsync(selectName);
         if (!Rights.HasUnsavedChanges) await Rights.ReloadAsync();
+    }
+
+    private void SetItems(List<FileItem> items)
+    {
+        _items = new ObservableCollection<FileItem>(items);
+        _view = new ListCollectionView(_items)
+        {
+            Filter = o => o is FileItem f && (FilterBox.Text.Length == 0 || f.Name.Contains(FilterBox.Text, StringComparison.CurrentCultureIgnoreCase)),
+        };
+        FileGrid.ItemsSource = _view;
     }
 
     private void FilterBox_TextChanged(object sender, TextChangedEventArgs e) => _view.Refresh();

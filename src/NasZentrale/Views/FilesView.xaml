@@ -20,6 +20,7 @@
         <DockPanel>
             <TextBlock DockPanel.Dock="Top" Text="DATASETS" Style="{StaticResource Hint}" FontWeight="SemiBold" Margin="18,18,12,8" />
             <TreeView x:Name="FolderTree" Background="Transparent" BorderThickness="0" Margin="6,0,4,8"
+                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                       SelectedItemChanged="FolderTree_SelectedItemChanged">
                 <TreeView.ItemTemplate>
                     <HierarchicalDataTemplate DataType="{x:Type m:FolderNode}" ItemsSource="{Binding Children}">

@@ -149,6 +149,7 @@ public sealed class TrueNasClient : ITrueNasApi, IAsyncDisposable
     {
         var jobIdNode = await CallAsync(method, args, ct);
         var jobId = jobIdNode!.GetValue<long>();
+        var delay = 25;
         while (true)
         {
             ct.ThrowIfCancellationRequested();
@@ -168,7 +169,9 @@ public sealed class TrueNasClient : ITrueNasApi, IAsyncDisposable
                         throw new TrueNasException(job["error"]?.GetValue<string>() ?? $"Der Vorgang {method} ist fehlgeschlagen.", method);
                 }
             }
-            await Task.Delay(400, ct);
+            // Kurze Aufgaben sind meist nach wenigen Millisekunden fertig – erst schnell, dann seltener nachfragen.
+            await Task.Delay(delay, ct);
+            delay = Math.Min(delay * 2, 500);
         }
     }
 

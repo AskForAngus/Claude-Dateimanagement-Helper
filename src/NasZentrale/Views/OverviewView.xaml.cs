@@ -183,9 +183,11 @@ public partial class OverviewView : UserControl, IPage
 
     private static OverviewRow Row(IndexedFolder f, string level, int sort, Brush brush, string detail)
     {
-        // Dataset-Wurzel: Name normal; Unterordner: Dataset grau davor.
-        var dataset = f.IsDatasetRoot ? "" : NasPath.Name(f.DatasetMount);
-        var folder = f.IsDatasetRoot ? NasPath.Name(f.DatasetMount) : "› " + NasPath.Relative(f.Path, f.DatasetMount).Replace("/", " › ");
+        // Ordnername vorn, dahinter grau, wo er liegt („in daten › Archiv“).
+        var rel = f.IsDatasetRoot ? "" : NasPath.Relative(f.Path, f.DatasetMount);
+        var parentRel = rel.Contains('/') ? rel[..rel.LastIndexOf('/')] : "";
+        var dataset = f.IsDatasetRoot ? "Dataset" : "in " + NasPath.Name(f.DatasetMount) + (parentRel.Length > 0 ? " › " + parentRel.Replace("/", " › ") : "");
+        var folder = f.IsDatasetRoot ? NasPath.Name(f.DatasetMount) : NasPath.Name(f.Path);
         return new OverviewRow(f.Path, dataset, folder, f.IsDatasetRoot ? SymbolRegular.Database24 : SymbolRegular.Folder24, level, sort, brush, detail);
     }
 

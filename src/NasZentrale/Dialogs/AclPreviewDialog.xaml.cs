@@ -81,9 +81,9 @@ public partial class AclPreviewDialog : FluentWindow
 
         var scan = _plan.Scan;
         ScanBusy.Visibility = Visibility.Collapsed;
-        EffectText.Text = scan.Directories + scan.Files == 0
-            ? "Dieser Ordner ist leer – nur er selbst wird geändert."
-            : $"Die Änderung wird an {Count(scan.Directories, "Unterordner", "Unterordner")} und {Count(scan.Files, "Datei", "Dateien")} darunter weitergegeben.";
+        EffectText.Text = scan.Directories == 0
+            ? "Die Änderung gilt für diesen Ordner und alle Dateien darin (keine Unterordner vorhanden)."
+            : $"Die Änderung wird an {Count(scan.Directories, "Unterordner", "Unterordner")} und alle Dateien darunter weitergegeben.";
 
         if (scan.CustomFolders.Count > 0)
         {
@@ -102,7 +102,7 @@ public partial class AclPreviewDialog : FluentWindow
         var notes = new List<string>();
         if (scan.ChildDatasets.Count > 0)
             notes.Add($"{scan.ChildDatasets.Count} untergeordnete(s) Dataset(s) bleiben unverändert – Rechte dort bitte separat setzen.");
-        if (scan.Files > 0)
+        if (scan.Files != 0)
             notes.Add("Einzelne Dateien mit individuell gesetzten Rechten erhalten wieder die vererbten Rechte.");
         if (notes.Count > 0)
         {

@@ -57,13 +57,23 @@ public sealed class Session
 
     public async Task InitializeAsync()
     {
-        Me = await Nas.GetCurrentUserAsync();
-        Version = await Nas.GetVersionAsync();
-        Workgroup = await Nas.GetSmbWorkgroupAsync();
+        // Unabhängige Abfragen gleichzeitig stellen – spart bei der Anmeldung mehrere Wartezeiten.
+        var me = Nas.GetCurrentUserAsync();
+        var version = Nas.GetVersionAsync();
+        var workgroup = Nas.GetSmbWorkgroupAsync();
+        var datasets = Nas.GetDatasetsAsync();
+        var shares = Nas.GetSharesAsync();
+        var principals = Nas.GetPrincipalsAsync();
+        await Task.WhenAll(me, version, workgroup, datasets, shares, principals);
+
+        Me = me.Result;
+        Version = version.Result;
+        Workgroup = workgroup.Result;
         Smb = new SmbConnector(SmbUserName, _password);
-        await RefreshDatasetsAsync();
-        await RefreshSharesAsync();
-        Principals = await Nas.GetPrincipalsAsync();
+        Datasets = datasets.Result;
+        Shares = shares.Result;
+        Mapper = new ShareMapper(SmbHost, Shares.Select(s => s.Info));
+        Principals = principals.Result;
         await OpenProtocolAsync();
     }
 
