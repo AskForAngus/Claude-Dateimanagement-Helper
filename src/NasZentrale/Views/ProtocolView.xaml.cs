@@ -67,7 +67,7 @@ public partial class ProtocolView : UserControl, IPage
             ? $"Gemeinsam für alle Admins · gespeichert auf dem NAS ({S.Settings.ProtocolFolder})"
             : "Wer hat wann was geändert.";
         LocalPanel.Visibility = S.ProtocolIsShared ? Visibility.Collapsed : Visibility.Visible;
-        LocalBar.Message = (S.ProtocolProblem ?? "Es ist noch kein gemeinsamer Protokollordner auf dem NAS eingerichtet.") +
+        LocalText.Text = (S.ProtocolProblem ?? "Es ist noch kein gemeinsamer Protokollordner auf dem NAS eingerichtet.") +
                            " Einträge werden nur auf diesem PC gespeichert und sind für andere Admins nicht sichtbar.";
         Apply();
     }

@@ -26,6 +26,7 @@ TrueNAS-Weboberfläche und AD-Werkzeugen.
 | **Wer darf wo?** | Alle Ordner mit eigenen Rechten auf einen Blick; pro Benutzer/Gruppe der effektive Zugriff an jeder Stelle und über welche Gruppe er entsteht. Doppelklick öffnet den Ordner. |
 | **Freigaben** | SMB-Freigaben anlegen, bearbeiten, (de)aktivieren und entfernen; Freigabeberechtigungen; „Nur sichtbare Ordner zeigen“ (ABE). Datasets mit Speicherbelegung; neue Datasets direkt für Windows-Freigaben angelegt. |
 | **Protokoll** | Wer hat wann was geändert – gemeinsam für alle Admins, gespeichert auf dem NAS. Suchen, filtern, **Rückgängig** für Rechte- und Freigabeberechtigungs-Änderungen. |
+| **Einstellungen** | Darstellung *Wie Windows / Hell / Dunkel*, Protokollordner, Zertifikat, Tastenkürzel. |
 
 ### So funktioniert die Weitergabe von Rechten
 
@@ -88,6 +89,13 @@ python tools/demo-truenas/demo_truenas.py
 
 Dann in NAS-Zentrale anmelden mit Adresse `http://127.0.0.1:8765`, Benutzer `FIRMA\admin`, Passwort `geheim`.
 (Dateiaktionen sind in der Demo nicht möglich, da kein SMB vorhanden ist.)
+
+## Bedienung & Lesbarkeit
+
+* Alle Texte erfüllen mindestens das Kontrastverhältnis 4,5 : 1 – in hellem und dunklem Modus.
+* Auf kleinen Bildschirmen (z. B. Laptop mit 125 % Skalierung) startet das Fenster maximiert, die Navigation zeigt
+  nur Symbole (Name als Tooltip) und weniger wichtige Spalten werden ausgeblendet. Dialoge passen immer auf den Bildschirm.
+* Lange Namen werden umgebrochen oder mit „…“ gekürzt – der vollständige Text erscheint als Tooltip.
 
 ## Sicherheit
 

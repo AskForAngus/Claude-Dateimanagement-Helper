@@ -7,11 +7,11 @@
         <!-- Kopf -->
         <StackPanel DockPanel.Dock="Top" Margin="20,16,20,10">
             <TextBlock Text="BERECHTIGUNGEN" Style="{StaticResource Hint}" FontWeight="SemiBold" />
-            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                <ui:SymbolIcon x:Name="ObjectIcon" Symbol="Folder24" FontSize="20" Margin="0,0,8,0" Filled="True"
-                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                <TextBlock x:Name="ObjectName" Style="{StaticResource Strong}" FontSize="16" MaxWidth="360" VerticalAlignment="Center" />
-            </StackPanel>
+            <DockPanel Margin="0,6,0,0">
+                <ui:SymbolIcon x:Name="ObjectIcon" DockPanel.Dock="Left" Symbol="Folder24" FontSize="20" Margin="0,1,8,0" Filled="True"
+                               VerticalAlignment="Top" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                <TextBlock x:Name="ObjectName" Style="{StaticResource Strong}" FontSize="16" TextWrapping="Wrap" TextTrimming="None" />
+            </DockPanel>
             <TextBlock x:Name="PathText" Style="{StaticResource Hint}" Margin="0,2,0,0" />
             <WrapPanel x:Name="Chips" Margin="0,8,0,0">
                 <Border x:Name="ChipOwn" Style="{StaticResource ChipAccent}" Visibility="Collapsed"
@@ -63,7 +63,7 @@
                                            Click="ChangeOwner_Click" ToolTip="Besitzer oder Besitzergruppe ändern" />
                                 <StackPanel>
                                     <TextBlock Text="Besitzer" Style="{StaticResource Hint}" />
-                                    <TextBlock x:Name="OwnerText" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="OwnerText" TextWrapping="Wrap" Style="{StaticResource Body}" />
                                 </StackPanel>
                             </DockPanel>
                             <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" Margin="0,10" />
@@ -100,7 +100,7 @@
                                     <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="20" VerticalAlignment="Center" Margin="0,0,10,0" />
                                     <StackPanel Grid.Column="1">
                                         <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" />
-                                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,0">
                                         <Border Style="{StaticResource ChipDanger}" Visibility="{Binding IsDeny, Converter={StaticResource Visible}}">
@@ -121,30 +121,30 @@
                     <!-- Editor für den gewählten Eintrag -->
                     <Border x:Name="Editor" Style="{StaticResource Panel}" Padding="16" Margin="0,12,0,0" Visibility="Collapsed">
                         <StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="22" Margin="0,0,10,0" />
+                            <DockPanel>
+                                <ui:SymbolIcon DockPanel.Dock="Left" Symbol="{Binding Icon}" FontSize="22" Margin="0,0,10,0" VerticalAlignment="Top" />
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="15" MaxWidth="330" />
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Strong}" FontSize="15" TextWrapping="Wrap" TextTrimming="None" />
                                     <TextBlock Text="{Binding KindText}" Style="{StaticResource Hint}" />
                                 </StackPanel>
-                            </StackPanel>
+                            </DockPanel>
 
                             <Border Style="{StaticResource Chip}" Padding="10,8" Margin="0,12,0,0" HorizontalAlignment="Stretch"
                                     Visibility="{Binding IsInherited, Converter={StaticResource Visible}}">
-                                <DockPanel>
-                                    <ui:Button DockPanel.Dock="Right" Content="Dort bearbeiten" Padding="8,3" Margin="8,0,0,0"
-                                               Click="GoToOrigin_Click"
-                                               Visibility="{Binding InheritedFromPath, Converter={StaticResource Visible}}" />
+                                <StackPanel>
                                     <StackPanel>
                                         <TextBlock Text="Geerbter Eintrag – hier nicht änderbar." Style="{StaticResource Body}" FontSize="12" />
                                         <TextBlock Style="{StaticResource Hint}" Visibility="{Binding InheritedFrom, Converter={StaticResource Visible}}">
                                             <Run Text="Kommt von:" /> <Run Text="{Binding InheritedFrom, Mode=OneWay}" FontWeight="SemiBold" />
                                         </TextBlock>
                                     </StackPanel>
-                                </DockPanel>
+                                <ui:Button Content="Dort bearbeiten" Padding="8,3" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                               Click="GoToOrigin_Click"
+                                               Visibility="{Binding InheritedFromPath, Converter={StaticResource Visible}}" />
+                                </StackPanel>
                             </Border>
 
-                            <StackPanel Margin="0,14,0,0" IsEnabled="{Binding IsEditable}">
+                            <StackPanel Margin="0,14,0,0" IsHitTestVisible="{Binding IsEditable}">
                                 <TextBlock Text="Art" Style="{StaticResource Hint}" Margin="0,0,0,4" />
                                 <ComboBox SelectedIndex="{Binding TypeIndex}" HorizontalAlignment="Stretch">
                                     <ComboBoxItem Content="Zulassen" />
@@ -157,7 +157,7 @@
                                               SelectedItem="{Binding ApplyTo}" HorizontalAlignment="Stretch">
                                         <ComboBox.ItemTemplate>
                                             <DataTemplate>
-                                                <TextBlock Text="{Binding Converter={StaticResource Label}}" />
+                                                <TextBlock Text="{Binding Converter={StaticResource Label}}" TextWrapping="Wrap" />
                                             </DataTemplate>
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
@@ -175,19 +175,22 @@
                             </StackPanel>
 
                             <TextBlock Text="Einzelrechte" Style="{StaticResource Hint}" FontWeight="SemiBold" Margin="0,16,0,4" />
-                            <ItemsControl ItemsSource="{Binding Permissions}" IsEnabled="{Binding IsEditable}">
+                            <ItemsControl ItemsSource="{Binding Permissions}" IsHitTestVisible="{Binding IsEditable}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type m:PermOption}">
-                                        <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}" ToolTip="{Binding Hint}"
-                                                  Margin="0,1" MinHeight="28" />
+                                        <CheckBox IsChecked="{Binding IsChecked}" ToolTip="{Binding Hint}" Margin="0,1" MinHeight="28">
+                                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                        </CheckBox>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
 
-                            <CheckBox Content="Nur an direkte Unterordner/Dateien weitergeben" Margin="0,10,0,0"
-                                      IsChecked="{Binding OnlyDirectChildren}" IsEnabled="{Binding IsEditable}"
+                            <CheckBox Margin="0,10,0,0"
+                                      IsChecked="{Binding OnlyDirectChildren}" IsHitTestVisible="{Binding IsEditable}"
                                       Visibility="{Binding CanLimitPropagation, Converter={StaticResource Visible}}"
-                                      ToolTip="Der Eintrag gilt nur eine Ebene tiefer, nicht für alle weiteren Ebenen." />
+                                      ToolTip="Der Eintrag gilt nur eine Ebene tiefer, nicht für alle weiteren Ebenen.">
+                                <TextBlock Text="Nur an direkte Unterordner/Dateien weitergeben" TextWrapping="Wrap" />
+                            </CheckBox>
 
                             <ui:Button Content="Eintrag entfernen" Icon="{ui:SymbolIcon Delete24}" Margin="0,14,0,0"
                                        Click="Remove_Click" Visibility="{Binding IsEditable, Converter={StaticResource Visible}}" />

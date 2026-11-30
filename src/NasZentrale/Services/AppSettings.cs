@@ -17,6 +17,8 @@ public sealed class AppSettings
     public string AdminGroup { get; set; } = "";
     public bool SetupDone { get; set; }
     public string LastFolder { get; set; } = "";
+    /// <summary>Darstellung: „System“ (wie Windows), „Light“ oder „Dark“.</summary>
+    public string Theme { get; set; } = "System";
 
     public static string AppDataFolder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NAS-Zentrale");

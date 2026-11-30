@@ -26,6 +26,7 @@ public partial class PrincipalPickerDialog : FluentWindow
     public PrincipalPickerDialog(string title, bool includeSpecial, PrincipalKind? kind = null)
     {
         InitializeComponent();
+        Helpers.DialogSizing.AttachScreenLimit(this);
         _includeSpecial = includeSpecial;
         _fixedKind = kind;
         Title = title;

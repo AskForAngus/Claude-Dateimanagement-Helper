@@ -9,11 +9,11 @@
     </UserControl.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="250" MinWidth="180" />
+            <ColumnDefinition x:Name="TreeColumn" Width="250" MinWidth="160" />
             <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" MinWidth="360" />
+            <ColumnDefinition Width="*" MinWidth="280" />
             <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="430" MinWidth="360" />
+            <ColumnDefinition x:Name="RightsColumn" Width="430" MinWidth="320" />
         </Grid.ColumnDefinitions>
 
         <!-- Ordnerbaum -->
@@ -26,7 +26,7 @@
                         <StackPanel Orientation="Horizontal" Margin="0,2">
                             <ui:SymbolIcon x:Name="Icon" Symbol="{Binding Icon}" Filled="True" FontSize="16" Margin="0,0,8,0"
                                            Foreground="{StaticResource FolderBrush}" />
-                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" ToolTip="{Binding Name}" />
                             <ui:SymbolIcon Symbol="ShieldCheckmark24" FontSize="13" Margin="6,0,0,0"
                                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                            ToolTip="Eigene Rechte"
@@ -73,7 +73,7 @@
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal">
                                         <ui:SymbolIcon Symbol="ChevronRight24" FontSize="12" Margin="2,0" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                       Foreground="{DynamicResource HintBrush}"
                                                        Visibility="{Binding ShowSeparator, Converter={StaticResource Visible}}" />
                                         <ui:Button Content="{Binding Name}" Tag="{Binding Path}" Appearance="Transparent"
                                                    BorderThickness="0" Padding="6,4" Click="Crumb_Click" FontSize="14" />
@@ -82,7 +82,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
-                    <ui:TextBox x:Name="FilterBox" Grid.Column="2" Width="230" PlaceholderText="In diesem Ordner filtern"
+                    <ui:TextBox x:Name="FilterBox" Grid.Column="2" Width="230" MinWidth="140" PlaceholderText="In diesem Ordner filtern"
                                 Icon="{ui:SymbolIcon Filter24}" TextChanged="FilterBox_TextChanged" />
                 </Grid>
 
@@ -90,7 +90,7 @@
                 <DockPanel Margin="0,10,0,0">
                     <ui:Button DockPanel.Dock="Right" Appearance="Transparent" BorderThickness="0" Padding="10,6" Margin="0,0,2,0" Icon="{ui:SymbolIcon ArrowClockwise24}"
                                ToolTip="Aktualisieren (F5)" Click="Refresh_Click" />
-                    <StackPanel Orientation="Horizontal">
+                    <WrapPanel>
                         <ui:Button x:Name="NewFolderButton" Appearance="Transparent" BorderThickness="0" Padding="10,6" Margin="0,0,2,0" Icon="{ui:SymbolIcon FolderAdd24}"
                                    Content="Neuer Ordner" Click="NewFolder_Click" ToolTip="Neuen Ordner anlegen (Strg+Umschalt+N)" />
                         <ui:Button x:Name="UploadButton" Appearance="Transparent" BorderThickness="0" Padding="10,6" Margin="0,0,2,0" Icon="{ui:SymbolIcon ArrowUpload24}"
@@ -119,7 +119,7 @@
                                            Click="Delete_Click" ToolTip="Löschen (Entf)" />
                             </StackPanel>
                         </Border>
-                    </StackPanel>
+                    </WrapPanel>
                 </DockPanel>
             </StackPanel>
 
@@ -128,24 +128,29 @@
                         Message="Dieser Ordner liegt in keiner SMB-Freigabe. Rechte lassen sich trotzdem ändern, Dateiaktionen nur in freigegebenen Ordnern." />
 
             <Grid Margin="8,0,8,8">
-                <DataGrid x:Name="FileGrid" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended"
+                <DataGrid x:Name="FileGrid" RowStyle="{StaticResource GridRow}" CellStyle="{StaticResource GridCell}" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended"
                           HeadersVisibility="Column" GridLinesVisibility="None" CanUserResizeRows="False"
                           CanUserAddRows="False" CanUserDeleteRows="False" AllowDrop="True" Background="Transparent"
                           BorderThickness="0" RowHeaderWidth="0"
                           SelectionChanged="FileGrid_SelectionChanged" MouseDoubleClick="FileGrid_MouseDoubleClick"
                           PreviewKeyDown="FileGrid_PreviewKeyDown" Drop="FileGrid_Drop" DragOver="FileGrid_DragOver">
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="Name" Width="*" SortMemberPath="Name" CanUserSort="True">
+                        <DataGridTemplateColumn Header="Name" Width="*" MinWidth="160" SortMemberPath="Name" CanUserSort="True">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate DataType="{x:Type m:FileItem}">
-                                    <StackPanel Orientation="Horizontal" Margin="4,0">
-                                        <ui:SymbolIcon x:Name="Icon" Symbol="{Binding Icon}" FontSize="18" Margin="0,0,10,0"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                        <ui:SymbolIcon Symbol="ShieldCheckmark24" FontSize="13" Margin="6,0,0,0" ToolTip="Eigene Rechte"
-                                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                                                       Visibility="{Binding HasOwnRights, Converter={StaticResource Visible}}" />
-                                    </StackPanel>
+                                    <DockPanel Margin="4,0">
+                                        <ui:SymbolIcon x:Name="Icon" DockPanel.Dock="Left" Symbol="{Binding Icon}" FontSize="18" Margin="0,0,10,0"
+                                                       Foreground="{DynamicResource HintBrush}" />
+                                        <!-- Name wird bei Platzmangel mit „…“ gekürzt; voller Name im Tooltip -->
+                                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}">
+                                            <Run Text="{Binding Name, Mode=OneWay}" />
+                                            <InlineUIContainer BaselineAlignment="Center">
+                                                <ui:SymbolIcon Symbol="ShieldCheckmark24" FontSize="13" Margin="4,0,0,0" ToolTip="Eigene Rechte"
+                                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                               Visibility="{Binding HasOwnRights, Converter={StaticResource Visible}}" />
+                                            </InlineUIContainer>
+                                        </TextBlock>
+                                    </DockPanel>
                                     <DataTemplate.Triggers>
                                         <DataTrigger Binding="{Binding IsDirectory}" Value="True">
                                             <Setter TargetName="Icon" Property="Foreground" Value="{StaticResource FolderBrush}" />
@@ -158,9 +163,9 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="Geändert" Binding="{Binding ModifiedText}" SortMemberPath="Modified" Width="140" ElementStyle="{StaticResource CellText}" />
-                        <DataGridTextColumn Header="Typ" Binding="{Binding TypeText}" Width="120" ElementStyle="{StaticResource CellText}" />
-                        <DataGridTextColumn Header="Größe" Binding="{Binding SizeText}" SortMemberPath="SortSize" Width="90" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn x:Name="ModifiedColumn" Header="Geändert" Binding="{Binding ModifiedText}" SortMemberPath="Modified" Width="135" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn x:Name="TypeColumn" Header="Typ" Binding="{Binding TypeText}" Width="110" ElementStyle="{StaticResource CellText}" />
+                        <DataGridTextColumn Header="Größe" Binding="{Binding SizeText}" SortMemberPath="SortSize" Width="80" ElementStyle="{StaticResource CellText}" />
                     </DataGrid.Columns>
                     <DataGrid.ContextMenu>
                         <ContextMenu x:Name="GridMenu" Opened="GridMenu_Opened">

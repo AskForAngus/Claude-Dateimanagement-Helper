@@ -17,7 +17,7 @@ public partial class LoginWindow : FluentWindow
         Helpers.DialogSizing.Attach(this);
         Loaded += (_, _) =>
         {
-            SystemThemeWatcher.Watch(this);
+            App.WatchTheme(this);
             HostBox.Text = _settings.Host;
             UserBox.Text = _settings.Username;
             RememberBox.IsChecked = _settings.Remember;
@@ -42,7 +42,7 @@ public partial class LoginWindow : FluentWindow
         var password = PasswordBox.Password;
         if (host.Length == 0 || user.Length == 0 || password.Length == 0)
         {
-            ShowError("Bitte NAS-Adresse, Benutzername und Passwort eingeben.");
+            ShowError("Bitte NAS-Adresse, Benutzername und Passwort eingeben.", "Angaben fehlen");
             return;
         }
 
@@ -64,8 +64,8 @@ public partial class LoginWindow : FluentWindow
             }
             if (outcome != LoginOutcome.Success)
             {
-                ShowError("Anmeldung fehlgeschlagen. Prüfe Benutzername (z. B. FIRMA\\max) und Passwort. " +
-                          "Anmelden können sich nur Mitglieder einer AD-Gruppe, der in TrueNAS Admin-Rechte gegeben wurden.");
+                ShowError("Benutzername (z. B. FIRMA\\max) oder Passwort falsch – oder das Konto ist in TrueNAS nicht als Admin freigegeben.",
+                    "Anmeldung fehlgeschlagen");
                 await client.DisposeAsync();
                 client = null;
                 return;
@@ -94,7 +94,7 @@ public partial class LoginWindow : FluentWindow
         }
         catch (Exception ex)
         {
-            ShowError(Ui.Describe(ex));
+            ShowError(Ui.Describe(ex), "Verbindung nicht möglich");
         }
         finally
         {
@@ -122,7 +122,7 @@ public partial class LoginWindow : FluentWindow
             if (!Ui.Confirm("Zertifikat bestätigen", message, "Vertrauen und verbinden", known,
                     $"Fingerabdruck (SHA-256):\n{cert.Thumbprint}\n\nAusgestellt für:\n{cert.Subject}"))
             {
-                ShowError("Verbindung abgebrochen – Zertifikat nicht bestätigt.");
+                ShowError("Das Zertifikat wurde nicht bestätigt.", "Verbindung abgebrochen");
                 await client.DisposeAsync();
                 return false;
             }
@@ -149,8 +149,9 @@ public partial class LoginWindow : FluentWindow
         LoginButton.IsEnabled = true;
     }
 
-    private void ShowError(string text)
+    private void ShowError(string text, string title)
     {
+        ErrorBar.Title = title;
         ErrorBar.Message = text;
         ErrorBar.IsOpen = true;
         Dispatcher.BeginInvoke(new Action(() => Helpers.DialogSizing.Fit(this)), System.Windows.Threading.DispatcherPriority.Loaded);

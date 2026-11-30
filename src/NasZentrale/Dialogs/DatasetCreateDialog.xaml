@@ -8,11 +8,12 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <ui:TitleBar Title="Neues Dataset" ShowMinimize="False" ShowMaximize="False" />
-        <StackPanel Grid.Row="1" Margin="24,4,24,20">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24,4,24,20">
             <TextBlock Text="Neues Dataset" Style="{StaticResource SectionTitle}" />
             <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,16" FontSize="13"
                        Text="Ein Dataset ist ein eigener Speicherbereich auf dem NAS (mit eigenen Snapshots und Kontingenten). Es wird automatisch für Windows-Freigaben eingerichtet (NFSv4-Rechte, Groß-/Kleinschreibung wie unter Windows)." />
@@ -28,6 +29,7 @@
 
             <TextBlock x:Name="ErrorText" Margin="0,12,0,0" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Visibility="Collapsed" />
         </StackPanel>
+        </ScrollViewer>
         <Border Grid.Row="2" Background="{DynamicResource LayerFillColorDefaultBrush}" Padding="24,14"
                 BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

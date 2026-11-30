@@ -35,7 +35,25 @@ public partial class SettingsView : UserControl, IPage
         AdminGroupText.Text = S.Settings.AdminGroup.Length > 0 ? $"Admin-Gruppe: {S.Settings.AdminGroup}" : "";
 
         var version = Assembly.GetExecutingAssembly().GetName().Version;
+        _fillingTheme = true;
+        ThemeSystem.IsChecked = App.ThemeMode == "System";
+        ThemeLight.IsChecked = App.ThemeMode == "Light";
+        ThemeDark.IsChecked = App.ThemeMode == "Dark";
+        _fillingTheme = false;
+
         AboutText.Text = $"Version {version?.ToString(3)} – verwaltet Freigaben, Ordner, Dateien und Rechte von TrueNAS SCALE an einem Ort.";
+    }
+
+    private bool _fillingTheme;
+
+    private void Theme_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_fillingTheme || !IsLoaded) return;
+        var mode = ThemeLight.IsChecked == true ? "Light" : ThemeDark.IsChecked == true ? "Dark" : "System";
+        App.ApplyTheme(mode);
+        // Direkt in der Datei speichern – unabhängig davon, was die Sitzung sonst noch hält.
+        S.Settings.Theme = mode;
+        S.Settings.Save();
     }
 
     private void ForgetCert_Click(object sender, RoutedEventArgs e)

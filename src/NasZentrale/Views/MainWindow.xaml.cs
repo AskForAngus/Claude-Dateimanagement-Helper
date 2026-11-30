@@ -40,7 +40,8 @@ public partial class MainWindow : FluentWindow
         _protocol = new NavEntry("Protokoll", SymbolRegular.History24, () => new ProtocolView());
         _settings = new NavEntry("Einstellungen", SymbolRegular.Settings24, () => new SettingsView());
 
-        MainNav.ItemTemplate = FooterNav.ItemTemplate = BuildNavTemplate();
+        MainNav.ItemTemplate = FooterNav.ItemTemplate = BuildNavTemplate(true);
+        SizeChanged += (_, _) => UpdateNavLayout();
         MainNav.ItemsSource = new[] { _files, _overview, _shares, _protocol };
         FooterNav.ItemsSource = new[] { _settings };
 
@@ -54,7 +55,11 @@ public partial class MainWindow : FluentWindow
 
         Loaded += (_, _) =>
         {
-            SystemThemeWatcher.Watch(this);
+            App.WatchTheme(this);
+            // Auf kleinen Bildschirmen (z. B. Laptop mit Skalierung) gleich maximiert starten.
+            var area = SystemParameters.WorkArea;
+            if (Width > area.Width || Height > area.Height) WindowState = WindowState.Maximized;
+            UpdateNavLayout();
             MainNav.SelectedIndex = 0;
             if (!s.Settings.SetupDone) Dispatcher.BeginInvoke(new Action(() => Ui.Prepare(new SetupDialog()).ShowDialog()), DispatcherPriority.ApplicationIdle);
         };
@@ -62,20 +67,39 @@ public partial class MainWindow : FluentWindow
 
     public bool LogoutRequested { get; private set; }
 
-    private static DataTemplate BuildNavTemplate()
+    private static DataTemplate BuildNavTemplate(bool withText)
     {
         var panel = new FrameworkElementFactory(typeof(StackPanel));
         panel.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
+        panel.SetValue(BackgroundProperty, System.Windows.Media.Brushes.Transparent);
+        panel.SetBinding(ToolTipProperty, new System.Windows.Data.Binding(nameof(NavEntry.Title)));
         var icon = new FrameworkElementFactory(typeof(SymbolIcon));
         icon.SetBinding(SymbolIcon.SymbolProperty, new System.Windows.Data.Binding(nameof(NavEntry.Symbol)));
         icon.SetValue(FontSizeProperty, 20.0);
-        icon.SetValue(MarginProperty, new Thickness(0, 0, 12, 0));
-        var text = new FrameworkElementFactory(typeof(System.Windows.Controls.TextBlock));
-        text.SetBinding(System.Windows.Controls.TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(NavEntry.Title)));
-        text.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        icon.SetValue(MarginProperty, new Thickness(0, 0, withText ? 12 : 0, 0));
         panel.AppendChild(icon);
-        panel.AppendChild(text);
+        if (withText)
+        {
+            var text = new FrameworkElementFactory(typeof(System.Windows.Controls.TextBlock));
+            text.SetBinding(System.Windows.Controls.TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(NavEntry.Title)));
+            text.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+            panel.AppendChild(text);
+        }
         return new DataTemplate { VisualTree = panel };
+    }
+
+    private bool? _compact;
+
+    /// <summary>Bei schmalem Fenster zeigt die Navigation nur Symbole – so bleibt Platz für Inhalt.</summary>
+    private void UpdateNavLayout()
+    {
+        var compact = ActualWidth < 1250;
+        if (compact == _compact) return;
+        _compact = compact;
+        NavColumn.Width = new GridLength(compact ? 64 : 232);
+        MainNav.ItemTemplate = FooterNav.ItemTemplate = BuildNavTemplate(!compact);
+        UserInfo.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        UserIcon.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void Nav_SelectionChanged(object sender, SelectionChangedEventArgs e)

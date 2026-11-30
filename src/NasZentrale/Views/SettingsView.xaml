@@ -43,6 +43,21 @@
                 </StackPanel>
             </Border>
 
+            <!-- Darstellung -->
+            <Border Style="{StaticResource Panel}" Padding="20,16" Margin="0,0,0,12">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <ui:SymbolIcon Symbol="DarkTheme24" FontSize="20" Margin="0,0,10,0" />
+                        <TextBlock Text="Darstellung" Style="{StaticResource SectionTitle}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="ThemeSystem" Content="Wie Windows" GroupName="theme" MinWidth="0" Margin="0,0,24,0" Checked="Theme_Checked" />
+                        <RadioButton x:Name="ThemeLight" Content="Hell" GroupName="theme" MinWidth="0" Margin="0,0,24,0" Checked="Theme_Checked" />
+                        <RadioButton x:Name="ThemeDark" Content="Dunkel" GroupName="theme" MinWidth="0" Checked="Theme_Checked" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <!-- Protokoll -->
             <Border Style="{StaticResource Panel}" Padding="20,16" Margin="0,0,0,12">
                 <StackPanel>

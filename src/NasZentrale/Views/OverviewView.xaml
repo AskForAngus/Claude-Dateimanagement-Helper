@@ -58,14 +58,14 @@
                         Title="Rechte wurden geändert" Message="Seit dem Einlesen wurden Rechte geändert. Für eine aktuelle Übersicht bitte neu einlesen." />
 
             <Grid Margin="0,12,0,0">
-                <DataGrid x:Name="ResultGrid" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                <DataGrid x:Name="ResultGrid" RowStyle="{StaticResource GridRow}" CellStyle="{StaticResource GridCell}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
                           GridLinesVisibility="None" SelectionMode="Single" Background="Transparent" BorderThickness="0"
                           RowHeaderWidth="0" MouseDoubleClick="ResultGrid_MouseDoubleClick">
                     <DataGrid.Columns>
                         <DataGridTemplateColumn Header="Ordner" Width="2*" SortMemberPath="SortKey">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" Margin="4,0">
+                                    <StackPanel Orientation="Horizontal" Margin="4,0" ToolTip="{Binding Path}" Background="Transparent">
                                         <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="16" Margin="0,0,8,0"
                                                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                                         <TextBlock Text="{Binding Dataset}" Style="{StaticResource Hint}" FontSize="13" VerticalAlignment="Center" />

@@ -55,6 +55,8 @@ public partial class FilesView : UserControl, IPage
         Session.Current.SharesChanged += () => Dispatcher.Invoke(BuildRoots);
 
         BuildRoots();
+        SizeChanged += (_, _) => AdaptLayout();
+        FileGrid.SizeChanged += (_, _) => AdaptLayout();
         Loaded += (_, _) =>
         {
             if (_currentPath != null) return;
@@ -68,6 +70,28 @@ public partial class FilesView : UserControl, IPage
     private Session S => Session.Current;
 
     public void OnShown() => Keyboard.Focus(FileGrid);
+
+    private bool? _narrow;
+
+    /// <summary>Bei wenig Platz Baum und Rechte-Bereich schmaler machen, damit die Dateiliste nutzbar bleibt.</summary>
+    private void AdaptLayout()
+    {
+        var narrow = ActualWidth < 1100;
+        if (narrow != _narrow)
+        {
+            _narrow = narrow;
+            TreeColumn.Width = new GridLength(narrow ? 190 : 250);
+            RightsColumn.Width = new GridLength(narrow ? 340 : 430);
+        }
+        FilterBox.Width = ActualWidth < 1000 ? 150 : 230;
+        // Wenig Platz: unwichtigere Spalten ausblenden, damit Dateinamen lesbar bleiben.
+        var listWidth = FileGrid.ActualWidth;
+        if (listWidth > 0)
+        {
+            TypeColumn.Visibility = listWidth < 500 ? Visibility.Collapsed : Visibility.Visible;
+            ModifiedColumn.Visibility = listWidth < 430 ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
 
     // ---------- Baum ----------
 

@@ -5,7 +5,7 @@
     <DockPanel Margin="28,20,28,12">
         <DockPanel DockPanel.Dock="Top">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <ui:TextBox x:Name="SearchBox" Width="240" PlaceholderText="Suchen (Ordner, Name, Admin …)" Icon="{ui:SymbolIcon Search24}"
+                <ui:TextBox x:Name="SearchBox" Width="240" PlaceholderText="Suchen …" ToolTip="Sucht in Beschreibung, Ordner, Admin und Details" Icon="{ui:SymbolIcon Search24}"
                             TextChanged="Filter_Changed" />
                 <ComboBox x:Name="CategoryBox" Width="150" Margin="8,0,0,0" SelectionChanged="Filter_Changed">
                     <ComboBoxItem Content="Alle" IsSelected="True" />
@@ -22,11 +22,25 @@
             </StackPanel>
         </DockPanel>
 
-        <Grid DockPanel.Dock="Top" x:Name="LocalPanel" Margin="0,14,0,0" Visibility="Collapsed">
-            <ui:InfoBar x:Name="LocalBar" Severity="Warning" IsClosable="False" IsOpen="True" Title="Nur lokales Protokoll" Padding="0,0,170,0" />
-            <ui:Button Content="Jetzt einrichten" Appearance="Primary" HorizontalAlignment="Right" VerticalAlignment="Center"
-                       Margin="0,0,16,0" Click="Setup_Click" />
-        </Grid>
+        <Border DockPanel.Dock="Top" x:Name="LocalPanel" Margin="0,14,0,0" Padding="16,12" CornerRadius="8" Visibility="Collapsed"
+                Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ui:SymbolIcon Symbol="Warning24" FontSize="20" VerticalAlignment="Top" Margin="0,0,12,0"
+                               Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="Nur lokales Protokoll" FontWeight="SemiBold" Style="{StaticResource Body}" />
+                    <TextBlock x:Name="LocalText" Style="{StaticResource Body}" Margin="0,2,0,0" />
+                </StackPanel>
+                <ui:Button Grid.Column="2" Content="Jetzt einrichten" Appearance="Primary" VerticalAlignment="Center"
+                           Margin="16,0,0,0" Click="Setup_Click" />
+            </Grid>
+        </Border>
 
         <Grid Margin="0,14,0,0">
             <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
@@ -44,13 +58,13 @@
                                         <ui:SymbolIcon Symbol="{Binding Icon}" FontSize="22" Margin="0,2,14,0" VerticalAlignment="Top"
                                                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                                         <StackPanel Grid.Column="1">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding Summary}" Style="{StaticResource Strong}" MaxWidth="700" />
-                                                <Border Style="{StaticResource ChipWarning}" Margin="8,0,0,0"
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Right" Style="{StaticResource ChipWarning}" VerticalAlignment="Top"
                                                         Visibility="{Binding IsUndone, Converter={StaticResource Visible}}">
                                                     <TextBlock Text="Rückgängig gemacht" Style="{StaticResource ChipText}" />
                                                 </Border>
-                                            </StackPanel>
+                                                <TextBlock Text="{Binding Summary}" Style="{StaticResource Strong}" TextWrapping="Wrap" TextTrimming="None" Margin="0,0,8,0" />
+                                            </DockPanel>
                                             <TextBlock Text="{Binding Meta}" Style="{StaticResource Hint}" Margin="0,2,0,0" />
                                             <TextBlock Text="{Binding Target}" Style="{StaticResource Hint}" />
                                             <Expander Header="Details" Margin="0,6,0,0" Padding="0"

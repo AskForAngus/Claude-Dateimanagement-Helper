@@ -28,6 +28,11 @@ public sealed partial class PermOption : ObservableObject
         set
         {
             if (value == IsChecked) return;
+            if (!_owner.IsEditable)
+            {
+                OnPropertyChanged(); // geerbt: nur ansehen
+                return;
+            }
             _owner.Ace.Perms = value ? _owner.Ace.Perms | Perm : _owner.Ace.Perms & ~Perm;
             _owner.Changed();
         }
@@ -97,6 +102,7 @@ public sealed partial class AceItem : ObservableObject
         get => Ace.Type == AceType.Allow;
         set
         {
+            if (!IsEditable) { OnPropertyChanged(); OnPropertyChanged(nameof(TypeIndex)); return; }
             Ace.Type = value ? AceType.Allow : AceType.Deny;
             Changed();
         }
@@ -114,7 +120,7 @@ public sealed partial class AceItem : ObservableObject
         get => AclRules.ExactLevel(Ace.Perms) is var l && l == AccessLevel.None ? AccessLevel.Custom : l;
         set
         {
-            if (value == AccessLevel.Custom || value == Level)
+            if (value == AccessLevel.Custom || value == Level || !IsEditable)
             {
                 // „Benutzerdefiniert“ ergibt sich aus den Häkchen – Anzeige zurücksetzen.
                 OnPropertyChanged(nameof(Level));
@@ -130,6 +136,7 @@ public sealed partial class AceItem : ObservableObject
         get => AclRules.ApplyToFromFlags(Ace.Flags);
         set
         {
+            if (!IsEditable) { OnPropertyChanged(); return; }
             Ace.Flags = AclRules.WithApplyTo(Ace.Flags, value);
             Changed();
         }
@@ -140,7 +147,7 @@ public sealed partial class AceItem : ObservableObject
         get => Ace.Flags.HasFlag(NfsFlag.NoPropagateInherit);
         set
         {
-            if (value && ApplyTo == ApplyTo.ThisFolderOnly) return;
+            if (!IsEditable || (value && ApplyTo == ApplyTo.ThisFolderOnly)) { OnPropertyChanged(); return; }
             Ace.Flags = value ? Ace.Flags | NfsFlag.NoPropagateInherit : Ace.Flags & ~NfsFlag.NoPropagateInherit;
             Changed();
         }

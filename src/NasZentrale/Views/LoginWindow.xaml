@@ -8,15 +8,16 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <ui:TitleBar Title="NAS-Zentrale" ShowMaximize="False" />
 
-        <StackPanel Grid.Row="1" Margin="40,12,40,36">
-            <Image Source="/Assets/app.png" Width="72" Height="72" Margin="0,0,0,14" />
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="40,8,40,24">
+            <Image Source="/Assets/app.png" Width="60" Height="60" Margin="0,0,0,10" />
             <TextBlock Text="NAS-Zentrale" Style="{StaticResource PageTitle}" HorizontalAlignment="Center" />
             <TextBlock Text="Melde dich mit deinem AD-Konto an." Style="{StaticResource Hint}" FontSize="13"
-                       HorizontalAlignment="Center" Margin="0,4,0,24" />
+                       HorizontalAlignment="Center" Margin="0,4,0,18" />
 
             <TextBlock Text="NAS-Adresse" Margin="0,0,0,6" />
             <ui:TextBox x:Name="HostBox" PlaceholderText="z. B. nas.firma.local oder 192.168.1.10" Icon="{ui:SymbolIcon Server24}" />
@@ -38,5 +39,6 @@
                 <TextBlock x:Name="BusyText" Margin="10,0,0,0" Style="{StaticResource Hint}" VerticalAlignment="Center" />
             </StackPanel>
         </StackPanel>
+        </ScrollViewer>
     </Grid>
 </ui:FluentWindow>

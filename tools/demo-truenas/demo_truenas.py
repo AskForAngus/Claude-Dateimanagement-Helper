@@ -66,6 +66,7 @@ pv = inherited_for(FS["/mnt/tank/daten"]["acl"], True) + [ace("GROUP", 2000002, 
 add("/mnt/tank/daten/Vertrieb intern", acl=pv)
 add("/mnt/tank/daten/Vertrieb intern/Kunden"); add("/mnt/tank/daten/Vertrieb intern/Kunden/Liste.csv", False, size=9123)
 add("/mnt/tank/daten/Hinweise.txt", False, size=1200)
+add("/mnt/tank/daten/Unterweisungen - Informationen Arbeitssicherheit und Gesundheitsschutz")
 add("/mnt/tank/buchhaltung/2026"); add("/mnt/tank/buchhaltung/2026/Belege"); add("/mnt/tank/buchhaltung/Archiv")
 add("/mnt/tank/vertrieb/Angebote")
 

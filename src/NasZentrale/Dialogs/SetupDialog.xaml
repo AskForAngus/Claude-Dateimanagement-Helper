@@ -8,11 +8,12 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <ui:TitleBar Title="Einrichtung" ShowMinimize="False" ShowMaximize="False" />
-        <StackPanel Grid.Row="1" Margin="28,4,28,24">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,4,28,24">
             <TextBlock Text="Gemeinsames Protokoll einrichten" Style="{StaticResource SectionTitle}" FontSize="20" />
             <TextBlock Style="{StaticResource Body}" Margin="0,8,0,18" FontSize="13"
                        Text="Damit alle Admins sehen, wer wann was geändert hat (und Änderungen rückgängig machen können), wird das Protokoll auf dem NAS gespeichert. Wähle dafür einen Ordner in einer Freigabe – darin entsteht ein versteckter Ordner „.nas-zentrale“, auf den nur die Admin-Gruppe Zugriff hat. Hat ein anderer Admin das schon eingerichtet, wähle denselben Ordner." />
@@ -36,6 +37,7 @@
                 <TextBlock x:Name="BusyText" Margin="10,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
         </StackPanel>
+        </ScrollViewer>
         <Border Grid.Row="2" Background="{DynamicResource LayerFillColorDefaultBrush}" Padding="28,14"
                 BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
             <DockPanel>

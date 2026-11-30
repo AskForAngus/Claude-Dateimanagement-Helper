@@ -130,7 +130,7 @@ public partial class RightsPanel : UserControl
         OwnerPanel.IsEnabled = AddButton.IsEnabled = acl.IsNfs4;
         NoEntriesText.Visibility = acl.IsNfs4 && _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        OwnerText.Text = $"{acl.OwnerName ?? acl.Uid.ToString()}  ·  Gruppe: {acl.OwnerGroupName ?? acl.Gid.ToString()}";
+        OwnerText.Text = $"{acl.OwnerName ?? acl.Uid.ToString()}\nGruppe: {acl.OwnerGroupName ?? acl.Gid.ToString()}";
 
         var datasetRoot = IsDatasetRoot;
         InheritSwitch.IsChecked = !acl.Protected && !datasetRoot;

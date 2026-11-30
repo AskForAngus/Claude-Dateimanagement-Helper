@@ -23,7 +23,7 @@
                     <HierarchicalDataTemplate DataType="{x:Type m:FolderNode}" ItemsSource="{Binding Children}">
                         <StackPanel Orientation="Horizontal" Margin="0,2">
                             <ui:SymbolIcon Symbol="{Binding Icon}" Filled="True" FontSize="16" Margin="0,0,8,0" Foreground="#F2B33D" />
-                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" ToolTip="{Binding Name}" />
                         </StackPanel>
                     </HierarchicalDataTemplate>
                 </TreeView.ItemTemplate>

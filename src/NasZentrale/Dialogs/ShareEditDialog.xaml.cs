@@ -55,6 +55,7 @@ public partial class ShareEditDialog : FluentWindow
     private void UpdatePreview()
     {
         UncPreview.Text = ShareName.Length == 0 ? "" : $@"Erreichbar unter \\{Session.Current.SmbHost}\{ShareName}";
+        UncPreview.Visibility = ShareName.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void Pick_Click(object sender, RoutedEventArgs e)

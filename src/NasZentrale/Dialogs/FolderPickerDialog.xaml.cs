@@ -13,6 +13,7 @@ public partial class FolderPickerDialog : FluentWindow
     public FolderPickerDialog(string title, string? initial = null)
     {
         InitializeComponent();
+        Helpers.DialogSizing.AttachScreenLimit(this);
         Title = TitleBar.Title = Heading.Text = title;
         Tree.ItemContainerStyle = StyleHelper.Derive(this, typeof(TreeViewItem),
             (TreeViewItem.IsExpandedProperty, nameof(FolderNode.IsExpanded)),
